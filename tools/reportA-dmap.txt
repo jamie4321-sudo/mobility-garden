@@ -1,0 +1,31 @@
+function dMonth(month){
+  let all=[]; try{ all=dLive().filter(x=>!x.pend); }catch(e){}
+  const offF = f => !floorOn(f, month), offLoc = l => offF(FLOOR_OF(l));
+  return {all, recs: all.filter(x=>x.date.slice(0,7)===month && !offLoc(x.loc)), offF};
+}
+// A안(11-27): 기록 있는 구역만 줄로, 주마다 간격, 오른쪽 횟수 칸 없음
+function dMapHTML(month){
+  const {all, recs, offF} = dMonth(month);
+  if(!recs.length) return `<p class="r-empty">이번 달에 남긴 데일리 관리 기록이 없어요.</p>`;
+  const [y,m] = month.split("-").map(Number), today = todayYmd(), start = all.map(x=>x.date).sort()[0];
+  const days = []; for(let d=1; d<=new Date(y,m,0).getDate(); d++){ const ymd=`${month}-${String(d).padStart(2,"0")}`, w=new Date(y,m-1,d).getDay();
+    if(w>0 && w<6 && ymd>=start) days.push({ymd, d, w, hol:KR_HOL[ymd], off:ymd>today}); }   // 기록을 시작하기 전 날짜는 칸을 만들지 않는다
+  const groups = Object.entries(ZONES).filter(([f])=>!offF(f)).map(([f,zs])=>({f, zs:zs.map(z=>({k:dZone(f,z), z}))}));
+  const known = new Set(groups.flatMap(r=>r.zs.map(z=>z.k)));
+  const extra = [...new Set(recs.map(x=>x.loc).filter(l=>l && !known.has(l)))];
+  if(extra.length) groups.push({f:"그 밖의 위치", zs:extra.map(l=>({k:l, z:l}))});
+  const has = k => recs.some(q=>q.loc===k);
+  const rows = groups.flatMap(g=>g.zs.filter(z=>has(z.k)).map(z=>({...z, f:g.f})));
+  const folded = groups.filter(g=>g.f!=="그 밖의 위치").reduce((n,g)=>n+g.zs.filter(z=>!has(z.k)).length,0);
+  const gap = (x,i) => i && x.w===1 ? `<td class="dm-gap"></td>` : "";
+  const cell = (k, x) => { if(x.hol) return `<td class="dm-x" title="${x.hol}"></td>`; if(x.off) return `<td class="dm-o"></td>`;
+    const r = recs.filter(q=>q.loc===k && q.date===x.ymd); if(!r.length) return `<td></td>`;
+    const ph = r.reduce((s,q)=>s+q.photos.length,0);
+    return `<td class="${ph>=6?"l4":"l2"}" title="${x.d}일, 사진 ${ph}장">${ph||""}</td>`; };
+  const head = days.map((x,i)=>(i&&x.w===1?`<th class="dm-gap"></th>`:"")+`<th class="num${x.hol?" hol":""}">${x.d}<br>${D_WD[x.w]}</th>`).join("");
+  const body = rows.map(z=>`<tr><th class="dm-z">${dEsc(z.z)}<small>${dEsc(z.f)}</small></th>${days.map((x,i)=>gap(x,i)+cell(z.k,x)).join("")}</tr>`).join("");
+  const hasOff = days.some(x=>x.off), hasHol = days.some(x=>x.hol);
+  return `<div class="dm-wrap"><table class="dm"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="dm-leg"><span><i class="l0"></i>기록 없음</span><span><i class="l2"></i>관리함</span><span><i class="l4"></i>사진 6장 이상</span>${hasHol?`<span><i class="lx"></i>공휴일</span>`:""}${hasOff?`<span><i class="lo"></i>앞으로 남은 날</span>`:""}</div>
+    ${folded?`<p class="dm-fold">기록이 없는 구역 ${folded}곳은 접어 두었어요.</p>`:""}`;
+}

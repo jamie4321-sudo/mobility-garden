@@ -1,0 +1,59 @@
+  const {recs:dr} = dMonth(rMonth), dph = dr.reduce((s,x)=>s+x.photos.length,0);
+  const M = Number(rMonth.slice(5)) + "월";
+  const flo = [...new Set(dr.map(x=>FLOOR_OF(x.loc)).filter(f=>/^\d+층$/.test(f)))].sort((a,b)=>parseInt(a)-parseInt(b));
+  const topLoc = Object.entries(arr.flatMap(i=>i.loc).reduce((o,l)=>(o[l]=(o[l]||0)+1,o),{})).sort((a,b)=>b[1]-a[1])[0];
+  const lead = [
+    dr.length ? `${M}에는 가드너가 ${flo.length?`<b>${flo.join(", ")}</b>을 `:""}매일 돌며 관리 기록 <b class="num">${dr.length}건</b>과 사진 <b class="num">${dph}장</b>을 남겼어요.` : "",
+    arr.length ? `${topLoc&&topLoc[1]>arr.length/2?`${topLoc[0]}를 중심으로 `:""}식물 <mark class="num">${arr.length}건</mark>을 교체했${mi.length?"고,":"어요."}` : "",
+    mi.length ? `식물 이슈 <b class="num">${mi.length}건</b> 중 <b class="num">${done(mi)}건</b>을 해결했어요.` : "",
+    mr.length ? `VOC <b class="num">${mr.length}건</b>이 접수돼 <b class="num">${done(mr)}건</b>을 처리했어요.` : ""].filter(Boolean).join(" ");
+  const sh = (n,t,c,p) => `<div class="r-sh"><h3>${n}. ${t}</h3><span class="r-cnt num">${c}</span>${p?`<p>${p}</p>`:""}</div>`;
+  const groups = []; arr.forEach(i=>{ const k=kd(i.done), g=groups.find(x=>x.k===k); g ? g.list.push(i) : groups.push({k, list:[i]}); });
+  $("#report").innerHTML = `
+    <header class="r-head">
+      <div><span class="r-eye">카카오모빌리티 식물 관리 월간 리포트</span><h2>${MLong(rMonth)}</h2></div>
+      <span class="r-by">링키지랩 스낵&amp;가든사업팀</span>
+    </header>
+    ${lead?`<p class="r-lead-sum">${lead}</p>`:""}
+    <dl class="r-kpi num">
+      <div><dt>관리 기록</dt><dd>${dr.length}<small>건</small></dd><span>사진 ${dph}장</span></div>
+      <div><dt>식물 교체</dt><dd>${arr.length}<small>건</small></dd><span>수종 변경 ${swap}건</span></div>
+      <div><dt>식물 이슈</dt><dd>${mi.length}<small>건</small></dd><span>해결 ${done(mi)}건, 진행 ${mi.length-done(mi)}건</span></div>
+      <div><dt>VOC</dt><dd>${mr.length}<small>건</small></dd><span>${mr.length?`완료 ${done(mr)}건`:"접수된 요청 없음"}</span></div>
+    </dl>
+
+    <section class="r-sec">${sh(1,"데일리 관리",dr.length+"건","칸 하나가 그날 그 구역을 관리한 기록이에요. 숫자는 남긴 사진 장 수예요.")}
+      ${dMapHTML(rMonth)}
+    </section>
+
+    <section class="r-sec">${sh(2,"교체 관리",arr.length+"건",arr.length>1?"교체한 날짜별로 묶었어요.":"")}
+      ${arr.length ? groups.map(g=>`<div class="r-dg"><div class="r-dg-h num">${g.k}<small>${[...new Set(g.list.flatMap(i=>i.loc))].join(", ")}, ${g.list.length}건</small></div>
+        <div class="r-sw-grid">${g.list.map(i=>`<div class="r-sw">
+          <div class="pair">${pairHTML(i,true)}</div>
+          <b class="r-sw-t">${title(i)}</b>
+          <div class="r-tags"><span class="r-tag${i.kind==='swap'?" chg":""}">${i.kind==='swap'?'수종 변경':'같은 수종'}</span>${i.why?`<span class="r-tag">${i.why}</span>`:""}${i.qty?`<span class="r-tag">수량 ${i.qty}</span>`:""}</div>
+          ${i.note?`<p class="r-sw-n">${i.note}</p>`:""}
+        </div>`).join("")}</div></div>`).join("") : `<p class="r-empty">이번 달에는 교체한 식물이 없어요.</p>`}
+    </section>
+
+    <section class="r-sec">${sh(3,"식물 이슈",mi.length+"건")}
+      ${mi.length ? `<div class="r-tbl-wrap"><table class="r-tbl num"><thead><tr><th>발견</th><th>이슈</th><th>위치, 식물</th><th>상태</th></tr></thead><tbody>${mi.map(x=>`<tr>
+        <td class="r-nw">${fmtDT(x.date)}</td>
+        <td><b>${tkTitle(x)}</b>${x.action||x.cause?`<span class="r-sub">${[x.cause,x.action,x.plan].filter(Boolean).join(" ")}</span>`:""}</td>
+        <td>${x.loc.map(zoneLabel).join(", ")}${x.sp?`<span class="r-sub">${x.sp}</span>`:""}</td>
+        <td>${pill("issue",x)}</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="r-empty">이번 달에 기록된 식물 이슈가 없어요.</p>`}
+    </section>
+
+    <section class="r-sec">${sh(4,"VOC",mr.length+"건")}
+      ${mr.length ? `<div class="rm-list">${mr.map(x=>`<div class="rm-row">
+        <div class="rm-th">${thumb(x)}</div>
+        <div class="rm-b"><div class="rm-t"><b>${tkTitle(x)}</b>${pill("req",x)}</div>
+          <p class="rm-m">${x.loc.map(zoneLabel).join(", ")}, 접수 ${fmtDT(x.date)}${x.by?`, ${x.by}`:""}</p>
+          ${x.memo?`<p class="rm-op">${x.memo}</p>`:""}
+          ${x.reply?`<p class="rm-reply"><b>답변</b> ${x.reply}</p>`:""}</div></div>`).join("")}</div>`
+        : `<p class="r-empty">이번 달에 접수된 VOC가 없어요.</p>`}
+    </section>
+
+    <footer class="r-foot">링키지랩 스낵&amp;가든사업팀, 모빌리티 가든, ${new Date().toLocaleDateString("ko-KR")} 기준</footer>`;
+}
